@@ -489,7 +489,7 @@ object ApplicationData {
         return mainWindow.toolBarManager.control.getItem(2)
     }
 
-    fun logError(e: Exception?, moreInfo: String?) {
+    fun logError(e: Throwable?, moreInfo: String?) {
         logger.error(moreInfo, e)
     }
 
@@ -498,8 +498,8 @@ object ApplicationData {
             AudioClient.close()
             SpeechRecognition.close()
             SchemaBuilder.close()
-        } catch (e: Exception) {
-            logger.error("Error in closing down", e)
+        } catch (t: Throwable) {
+            logger.error("Error in closing down", t)
         }
 
     }

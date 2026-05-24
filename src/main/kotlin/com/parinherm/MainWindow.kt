@@ -260,9 +260,9 @@ class MainWindow(parentShell: Shell?) : ApplicationWindow(parentShell) {
         try {
             ApplicationData.close()
             return super.close()
-        } catch(e: Exception){
-            ApplicationData.logError(e, "Error on MainWindow close")
-            return false
+        } catch(t: Throwable){
+            ApplicationData.logError(t, "Error on MainWindow close")
+            return super.close()
         }
     }
 
