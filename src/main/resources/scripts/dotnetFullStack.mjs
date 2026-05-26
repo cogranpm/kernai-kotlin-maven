@@ -272,7 +272,7 @@ writeTemplate(
     viewDef,
    ApplicationData.getPebbleEngine().getTemplate(`${basepath}sqlTable.peb`));
 
-let portalDatabaseTargetFolder = "Portal.Database/Tables";
+let portalDatabaseTargetFolder = "Databases/ConklinCentral/dbo/Table";
 pathsMap.push(getXCopyCommand(tableFile, sqlFolder, portalDatabaseTargetFolder));
 
 let insertFile = "insert.sql";

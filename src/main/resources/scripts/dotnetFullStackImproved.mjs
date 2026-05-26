@@ -9,7 +9,7 @@ const ArrayList = Java.type('java.util.ArrayList');
 
 const tempOutputDirectory = `${ApplicationData.getUserPath()}${File.separator}`;
 const basepath = "improved/";
-const targetFolderBase = "d:/projects/ConklinCentral/"; //note this should be environmental
+const targetFolderBase = "c:/projects/ConklinCentral/"; //note this should be environmental
 
 const writeTemplate = (folder, fileName, viewDef, pebbleTemplate) => {
     print('writing template');
@@ -272,7 +272,7 @@ writeTemplate(
     viewDef,
    ApplicationData.getPebbleEngine().getTemplate(`${basepath}sqlTable.peb`));
 
-let portalDatabaseTargetFolder = "Portal.Database/Tables";
+let portalDatabaseTargetFolder = "Databases/ConklinCentral/dbo/Tables";
 pathsMap.push(getXCopyCommand(tableFile, sqlFolder, portalDatabaseTargetFolder));
 
 let insertFile = "insert.sql";
