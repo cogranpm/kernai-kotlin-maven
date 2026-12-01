@@ -20,27 +20,38 @@ import java.util.*
 
 object SchemaBuilder {
 
+    fun connectSQL(server: String) {
+        try {
 
-    fun connect(setting: Setting): Database? {
-        val url = "jdbc:sqlserver://servervm-wdevp.conklin.com:1433;" +
-                "databaseName=ConklinCentral;" +
-                "integratedSecurity=true;" +
-                "encrypt=true;" +
-                "trustServerCertificate=true;"
 
-        Database.connect(
-            url = url,
-            driver = "com.microsoft.sqlserver.jdbc.SQLServerDriver"
-        )
+            val url = "jdbc:sqlserver://${server}:1433;" +
+                    "databaseName=ConklinCentral;" +
+                    "integratedSecurity=true;" +
+                    "encrypt=true;" +
+                    "trustServerCertificate=true;"
 
-        transaction {
-            // Your Exposed queries here
-            exec("SELECT SUSER_SNAME()") { rs ->
-                if (rs.next()) {
-                    println("Connected as: ${rs.getString(1)}")
+            Database.connect(
+                url = url,
+                driver = "com.microsoft.sqlserver.jdbc.SQLServerDriver"
+            )
+
+            transaction {
+                // Your Exposed queries here
+                exec("SELECT SUSER_SNAME()") { rs ->
+                    if (rs.next()) {
+                        println("Connected as: ${rs.getString(1)}")
+                    }
                 }
             }
+        } catch (e: Exception) {
+            println("Connection to SQL Server failed: ${e.message}")
         }
+    }
+
+    fun connect(setting: Setting): Database? {
+
+        //test sql server authenticated
+        connectSQL("servervm-wdevp.conklin.com");
 
         val database: Database? = when (setting.dbType) {
             dbTypeMySql -> {
