@@ -22,6 +22,26 @@ object SchemaBuilder {
 
 
     fun connect(setting: Setting): Database? {
+        val url = "jdbc:sqlserver://servervm-wdevp.conklin.com:1433;" +
+                "databaseName=ConklinCentral;" +
+                "integratedSecurity=true;" +
+                "encrypt=true;" +
+                "trustServerCertificate=true;"
+
+        Database.connect(
+            url = url,
+            driver = "com.microsoft.sqlserver.jdbc.SQLServerDriver"
+        )
+
+        transaction {
+            // Your Exposed queries here
+            exec("SELECT SUSER_SNAME()") { rs ->
+                if (rs.next()) {
+                    println("Connected as: ${rs.getString(1)}")
+                }
+            }
+        }
+
         val database: Database? = when (setting.dbType) {
             dbTypeMySql -> {
                 return Database.connect(
@@ -31,6 +51,7 @@ object SchemaBuilder {
                     password = setting?.dbPassword ?: ""
                 )
             }
+
             dbTypePostgres -> {
                 val tempDB = Database.connect(
                     setting?.dbUrl ?: "",
@@ -44,14 +65,18 @@ object SchemaBuilder {
                 }
                 return tempDB
             }
+
             dbTypeEmbedded -> {
                 //return Database.connect("jdbc:sqlite::resource:kernai.db")
-                val embeddedPath = "${ApplicationData.userPath}${ApplicationData.DATA_PATH}${File.separator}${ApplicationData.APPLICATION_NAME}.db"
+                val embeddedPath =
+                    "${ApplicationData.userPath}${ApplicationData.DATA_PATH}${File.separator}${ApplicationData.APPLICATION_NAME}.db"
                 return Database.connect("jdbc:sqlite:${embeddedPath}")
             }
+
             dbTypeSqlite -> {
                 return Database.connect(setting?.dbUrl ?: "")
             }
+
             else -> {
                 return null
             }
@@ -103,10 +128,10 @@ object SchemaBuilder {
         }
     }
 
-    fun updateSchema(){
-       transaction {
-           SchemaUtils.createMissingTablesAndColumns(FieldDefinitions)
-       }
+    fun updateSchema() {
+        transaction {
+            SchemaUtils.createMissingTablesAndColumns(FieldDefinitions)
+        }
 
     }
 
@@ -122,8 +147,8 @@ object SchemaBuilder {
         }
     }
 
-    fun close(){
-        if(db != null){
+    fun close() {
+        if (db != null) {
             TransactionManager.closeAndUnregister(db!!)
         }
     }
