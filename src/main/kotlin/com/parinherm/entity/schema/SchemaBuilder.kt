@@ -20,6 +20,32 @@ import java.util.*
 
 object SchemaBuilder {
 
+    var conklinDb: Database? = null
+        private set
+    private val conklinDatabases = mutableMapOf<String, Database>()
+
+    internal fun conklinUrl(server: String): String {
+        val host = if (server.startsWith(".\\")) "localhost${server.substring(1)}" else server
+        // An explicit port takes precedence over the SQL Server instance name.
+        val address = if ('\\' in host) host else "$host:1433"
+        return "jdbc:sqlserver://$address;" +
+                "databaseName=ConklinCentral;" +
+                "integratedSecurity=true;" +
+                "encrypt=true;" +
+                "trustServerCertificate=true;"
+    }
+
+    fun connectConklin(server: String): Database {
+        val previousDefault = TransactionManager.defaultDatabase
+        val database = conklinDatabases.getOrPut(server) {
+            Database.connect(conklinUrl(server), driver = "com.microsoft.sqlserver.jdbc.SQLServerDriver").also {
+                if (previousDefault != null) TransactionManager.defaultDatabase = previousDefault
+            }
+        }
+        conklinDb = database
+        return database
+    }
+
     fun connectSQL(server: String) {
         try {
 
@@ -49,6 +75,8 @@ object SchemaBuilder {
     }
 
     fun connect(setting: Setting): Database? {
+        // Restore Exposed's normal last-connected default when changing the application database.
+        if (conklinDatabases.isNotEmpty()) TransactionManager.defaultDatabase = null
 
         //test sql server authenticated
         connectSQL("servervm-wdevp.conklin.com");
@@ -159,6 +187,9 @@ object SchemaBuilder {
     }
 
     fun close() {
+        conklinDatabases.values.forEach { TransactionManager.closeAndUnregister(it) }
+        conklinDatabases.clear()
+        conklinDb = null
         if (db != null) {
             TransactionManager.closeAndUnregister(db!!)
         }
