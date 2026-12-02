@@ -83,6 +83,7 @@ object ApplicationData {
     const val dbTypeMySql = "mysql"
     const val dbTypeSqlite = "sqlite"
     const val dbTypePostgres = "postgres"
+    const val dbTypeSqlServer = "sqlserver"
     const val dbKeyUrl = "db.url"
     const val dbKeyType = "db.type"
     const val dbKeyDriver = "db.driver"

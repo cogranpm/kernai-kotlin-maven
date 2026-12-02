@@ -27,6 +27,7 @@ import com.parinherm.server.DefaultViewDefinitions
 import com.parinherm.settings.SettingsDialog
 import com.parinherm.form.dialogs.AboutDialog
 import com.parinherm.view.ChristmasTreeView
+import com.parinherm.view.ConklinView
 import com.parinherm.view.HTMLView
 import com.parinherm.view.RecryptView
 import com.parinherm.viewmodel.*
@@ -80,6 +81,17 @@ val personRunner = { tabInfo: TabInfo ->
     val viewModel = PersonViewModel(tabInfo)
 }
 
+val conklinRunner = { tabInfo: TabInfo ->
+    val browserTab = CTabItem(tabInfo.folder, SWT.CLOSE)
+    browserTab.text = tabInfo.caption
+    val image = ImageUtils.getImage(tabInfo.imageKey!!)
+    if (image != null) {
+        browserTab.image = image
+    }
+    browserTab.control = ConklinView(tabInfo.folder)
+    tabInfo.folder.selection = browserTab
+//    JLayerAudio.play()
+}
 val recipeRunner = { tabInfo: TabInfo ->
     val viewModel = RecipeViewModel(tabInfo)
 }
@@ -418,7 +430,6 @@ fun makeDemoActions(menu: MenuManager, folder: CTabFolder) {
         mindMapperRunner
     )
 
-
     val personAction = makeAction(
         "&People",
         SWT.MOD1 or ('L'.code),
@@ -455,12 +466,22 @@ fun makeDemoActions(menu: MenuManager, folder: CTabFolder) {
         browserTestRunner
     )
 
+   val conklinAction = makeAction(
+        "&Conklin",
+        SWT.MOD1 or ('C'.code),
+        TabInfo(folder, "Conklin", FontUtils.FONT_IBM_PLEX_MONO, ImageUtils.IMAGE_CONTACT_NEW),
+        conklinRunner
+    )
+
+
+
     menu.add(personAction)
     menu.add(mindMapperAction)
     menu.add(browserTestAction)
     menu.add(scriptRunAction)
     menu.add(generateClassAction)
     menu.add(generateDotNetFullStackAction);
+    menu.add(conklinAction)
 
 }
 

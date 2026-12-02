@@ -18,6 +18,7 @@ import com.parinherm.ApplicationData.dbKeyUser
 import com.parinherm.ApplicationData.dbTypeEmbedded
 import com.parinherm.ApplicationData.dbTypeMySql
 import com.parinherm.ApplicationData.dbTypePostgres
+import com.parinherm.ApplicationData.dbTypeSqlServer
 import com.parinherm.ApplicationData.dbTypeSqlite
 import com.parinherm.ApplicationData.encryptionSecretKey
 import com.parinherm.image.ImageUtils
@@ -71,6 +72,11 @@ class SettingsDialog(parentShell: Shell?) : TitleAreaDialog(parentShell) {
                 setClientServerOptions()
                 setHelp(dbTypePostgres)
             }
+            dbTypeSqlServer -> {
+                radioMap[dbTypeSqlServer]?.selection = true
+                setClientServerOptions()
+                setHelp(dbTypeSqlServer)
+            }
         }
     }
 
@@ -107,6 +113,7 @@ class SettingsDialog(parentShell: Shell?) : TitleAreaDialog(parentShell) {
         val isMysql = getRadioSelection(dbTypeMySql)
         val isPostgres = getRadioSelection(dbTypePostgres)
         val isSqlite = getRadioSelection(dbTypeSqlite)
+        val isSqlServer = getRadioSelection(dbTypeSqlServer)
         var reconnectRequired = false
         var writeRequired = false
         if (isEmbedded) {
@@ -118,6 +125,9 @@ class SettingsDialog(parentShell: Shell?) : TitleAreaDialog(parentShell) {
         } else if (isPostgres) {
             reconnectRequired = (setting.dbType != dbTypePostgres)
             setting.dbType = dbTypePostgres
+         } else if (isSqlServer) {
+            reconnectRequired = (setting.dbType != dbTypeSqlServer)
+            setting.dbType = dbTypeSqlServer
         } else if (isSqlite) {
             reconnectRequired = (setting.dbType != dbTypeSqlite)
             setting.dbType = dbTypeSqlite
@@ -135,6 +145,7 @@ class SettingsDialog(parentShell: Shell?) : TitleAreaDialog(parentShell) {
             dbTypeMySql -> "com.mysql.cj.jdbc.Driver"
             dbTypeEmbedded -> ""
             dbTypeSqlite -> ""
+            dbTypeSqlServer -> "com.microsoft.sqlserver.jdbc.SQLServerDriver"
             dbTypePostgres -> "org.postgresql.Driver"
             else -> ""
         }
@@ -157,17 +168,6 @@ class SettingsDialog(parentShell: Shell?) : TitleAreaDialog(parentShell) {
                 lblError.text = "Error: there was a problem with the database connection ${error ?: message}"
                 return false
             }
-            /*
-            MainScope().launch(Dispatchers.SWT) {
-                val (result, error) = ApplicationData.testConnection(setting)
-                if (!result) {
-                    abortSave = true
-                    lblError.display.asyncExec{
-                        lblError.text = "Error: there was a problem with the database connection ${error ?: message}"
-                    }
-                }
-            }
-             */
         } catch (e: Exception) {
             ApplicationData.logError(e, "Error in Settings Dialog connecting to database ${setting}")
             lblError.text = "Error: there was a problem with the database connection ${e.message}"
@@ -248,6 +248,12 @@ class SettingsDialog(parentShell: Shell?) : TitleAreaDialog(parentShell) {
             }
         })
 
+        radioMap[dbTypeSqlServer]?.addSelectionListener(object : SelectionAdapter() {
+            override fun widgetSelected(e: SelectionEvent?) {
+                setClientServerOptions()
+                setHelp(dbTypeSqlServer)
+            }
+        })
         return area
     }
 
@@ -257,6 +263,7 @@ class SettingsDialog(parentShell: Shell?) : TitleAreaDialog(parentShell) {
             dbTypeEmbedded -> "sqlite database stored in application"
             dbTypeSqlite -> "jdbc:sqlite:[path\\to\\file]"
             dbTypePostgres -> "jdbc:postgresql://[server]/[database]"
+            dbTypeSqlServer -> "jdbc:sqlserver//[server]:1433;databaseName=[database];integratedSecurity=true;encrypt=true;trustServerCertificate=true;"
             else -> ""
         }
         lblAssistance.text = helpText
@@ -308,12 +315,17 @@ class SettingsDialog(parentShell: Shell?) : TitleAreaDialog(parentShell) {
         btnPostGres.text = "PostGres"
         btnPostGres.selection = false
 
+       val btnSqlServer = Button(dbTypeGroup, SWT.RADIO)
+        btnSqlServer.text = "SQL Server"
+        btnSqlServer.selection = false
+
         dbTypeGroup.layoutData = gdType
         return mapOf(
             dbTypeEmbedded to btnEmbedded,
             dbTypeSqlite to btnSqlite,
             dbTypeMySql to btnMySql,
-            dbTypePostgres to btnPostGres
+            dbTypePostgres to btnPostGres,
+            dbTypeSqlServer to btnSqlServer,
         )
     }
 
