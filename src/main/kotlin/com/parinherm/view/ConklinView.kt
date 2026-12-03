@@ -2,6 +2,8 @@ package com.parinherm.view
 
 
 import com.parinherm.entity.schema.SchemaBuilder
+import com.parinherm.entity.utilities.DatabaseSnapshots
+import org.eclipse.jface.dialogs.MessageDialog
 import org.eclipse.swt.SWT
 import org.eclipse.swt.layout.GridData
 import org.eclipse.swt.layout.GridLayout
@@ -28,13 +30,35 @@ class ConklinView(parent: Composite) : Composite(parent, SWT.NONE) {
         parent.layout = GridLayout(GridData.FILL_BOTH, false)
         layout = GridLayout(1, false)
 
-        val environmentGroup = Group(this, SWT.NONE).apply {
+        val groups = Composite(this, SWT.NONE).apply {
+            layout = GridLayout(2, false).apply {
+                marginWidth = 0
+                marginHeight = 0
+            }
+            layoutData = GridData(SWT.FILL, SWT.TOP, true, false)
+        }
+        val environmentGroup = Group(groups, SWT.NONE).apply {
             text = "Environment"
             layout = RowLayout(SWT.HORIZONTAL)
             layoutData = GridData(SWT.FILL, SWT.TOP, true, false)
         }
-        val dateFilter = Composite(this, SWT.NONE).apply {
+        val snapshotsGroup = Group(groups, SWT.NONE).apply {
+            text = "Database Snapshots"
             layout = RowLayout(SWT.HORIZONTAL)
+            layoutData = GridData(SWT.FILL, SWT.TOP, true, false)
+        }
+        val snapshotButtons = listOf("Create", "Restore", "Delete").map { label ->
+            Button(snapshotsGroup, SWT.PUSH).apply {
+                text = label
+                enabled = false
+            }
+        }
+        val actions = Composite(this, SWT.NONE).apply {
+            layout = RowLayout(SWT.HORIZONTAL).apply { center = true }
+            layoutData = GridData(SWT.FILL, SWT.TOP, true, false)
+        }
+        val dateFilter = Composite(actions, SWT.NONE).apply {
+            layout = RowLayout(SWT.HORIZONTAL).apply { center = true }
         }
         val filterEnabled = Button(dateFilter, SWT.CHECK).apply {
             text = "On or before"
@@ -44,9 +68,6 @@ class ConklinView(parent: Composite) : Composite(parent, SWT.NONE) {
         }
         filterEnabled.addListener(SWT.Selection) {
             datePicker.enabled = filterEnabled.selection
-        }
-        val actions = Composite(this, SWT.NONE).apply {
-            layout = RowLayout(SWT.HORIZONTAL)
         }
         val logsButton = Button(actions, SWT.PUSH).apply {
             text = "Logs"
@@ -77,6 +98,8 @@ class ConklinView(parent: Composite) : Composite(parent, SWT.NONE) {
             }
         }
         var selectedDb: Database? = null
+        var selectedEnvironment: String? = null
+        var selectedServer: String? = null
         var logsActive = false
         var loading = false
         listOf(
@@ -93,10 +116,16 @@ class ConklinView(parent: Composite) : Composite(parent, SWT.NONE) {
                     if (selection) {
                         logs.removeAll()
                         selectedDb = null
+                        selectedEnvironment = null
+                        selectedServer = null
+                        snapshotButtons.forEach { it.enabled = false }
                         logsButton.enabled = false
                         messageLogsButton.enabled = false
                         try {
                             selectedDb = SchemaBuilder.connectConklin(server)
+                            selectedEnvironment = name
+                            selectedServer = server
+                            snapshotButtons.forEach { it.enabled = name == "local" || name == "localTest" }
                             logsButton.enabled = true
                             messageLogsButton.enabled = true
                             status.text = "Selected $name ($server)."
@@ -119,6 +148,7 @@ class ConklinView(parent: Composite) : Composite(parent, SWT.NONE) {
             val display = display
             loading = true
             environmentGroup.enabled = false
+            snapshotsGroup.enabled = false
             dateFilter.enabled = false
             logsButton.enabled = false
             messageLogsButton.enabled = false
@@ -158,6 +188,7 @@ class ConklinView(parent: Composite) : Composite(parent, SWT.NONE) {
                             status.text = "Could not load $label: ${error.message}"
                         }
                         environmentGroup.enabled = true
+                        snapshotsGroup.enabled = true
                         dateFilter.enabled = true
                         logsButton.enabled = true
                         messageLogsButton.enabled = true
@@ -182,6 +213,99 @@ class ConklinView(parent: Composite) : Composite(parent, SWT.NONE) {
         }
         refreshButton.addListener(SWT.Selection) { updateRefreshTimer() }
         addDisposeListener { display.timerExec(-1, refreshTimer) }
+        snapshotButtons.forEach { button ->
+            button.addListener(SWT.Selection) {
+                val database = selectedDb ?: return@addListener
+                val environment = selectedEnvironment ?: return@addListener
+                val server = selectedServer ?: return@addListener
+                if (loading || (environment != "local" && environment != "localTest")) return@addListener
+
+                val operation = button.text
+                val snapshots = listOf(
+                    "ConklinCentral" to "ConklinCentralSnapshot",
+                    "SharedData" to "SharedDataSnapshot"
+                )
+                if (operation == "Restore" || operation == "Delete") {
+                    val warning = if (operation == "Restore") {
+                        "This will disconnect users and discard changes made since the snapshot."
+                    } else {
+                        "This will permanently delete the snapshot."
+                    }
+                    if (!MessageDialog.openConfirm(
+                            shell,
+                            "$operation Database Snapshot",
+                            "$operation ConklinCentralSnapshot and SharedDataSnapshot on $environment ($server)?\n\n" +
+                                "$warning The snapshots may be shared with integration tests."
+                        )) return@addListener
+                }
+                if (isDisposed) return@addListener
+                if (loading || selectedDb !== database || selectedEnvironment != environment || selectedServer != server) {
+                    MessageDialog.openInformation(shell, "Snapshot", "The environment or operation changed. Please try again.")
+                    return@addListener
+                }
+
+                loading = true
+                environmentGroup.enabled = false
+                snapshotsGroup.enabled = false
+                dateFilter.enabled = false
+                logsButton.enabled = false
+                messageLogsButton.enabled = false
+                if (operation == "Restore") logs.removeAll()
+                status.text = "$operation snapshot in progress..."
+                thread(isDaemon = true, name = "conklin-snapshot") {
+                    val completed = mutableListOf<String>()
+                    var currentTarget = "Snapshot preflight"
+                    val result = runCatching {
+                        if (operation == "Restore" || operation == "Delete") {
+                            DatabaseSnapshots.requireSnapshotsExist(database, snapshots)
+                        }
+                        snapshots.forEach { (dbName, snapshotName) ->
+                            currentTarget = dbName
+                            completed += when (operation) {
+                                "Create" -> if (DatabaseSnapshots.createSnapshot(database, dbName, snapshotName)) {
+                                    "Created $snapshotName."
+                                } else {
+                                    "$snapshotName already exists."
+                                }
+                                "Restore" -> {
+                                    DatabaseSnapshots.restoreSnapshot(database, dbName, snapshotName)
+                                    "Restored $dbName from $snapshotName."
+                                }
+                                "Delete" -> {
+                                    DatabaseSnapshots.deleteSnapshot(database, dbName, snapshotName)
+                                    "Deleted $snapshotName."
+                                }
+                                else -> error("Unknown snapshot operation: $operation")
+                            }
+                        }
+                    }
+                    if (!display.isDisposed) display.asyncExec {
+                        if (!isDisposed) {
+                            environmentGroup.enabled = true
+                            snapshotsGroup.enabled = true
+                            dateFilter.enabled = true
+                            logsButton.enabled = true
+                            messageLogsButton.enabled = true
+                            loading = false
+                            result.onSuccess {
+                                status.text = "$operation snapshots completed."
+                                MessageDialog.openInformation(shell, "Database Snapshots", completed.joinToString("\n"))
+                            }.onFailure { error ->
+                                status.text = "$operation failed for $currentTarget."
+                                val details = buildList {
+                                    addAll(completed)
+                                    add("$currentTarget failed: ${error.message ?: error.toString()}")
+                                    error.suppressed.forEach { add("Cleanup failed: ${it.message}") }
+                                    add("Operations are not atomic; the failed operation may have partially completed.")
+                                    add("Remaining operations were not attempted.")
+                                }
+                                MessageDialog.openError(shell, "Snapshot Error", details.joinToString("\n"))
+                            }
+                        }
+                    }
+                }
+            }
+        }
         logsButton.addListener(SWT.Selection) {
             logsActive = true
             loadLogs("logs", "select top 2000 * from dbo.Logs", logColumns)
